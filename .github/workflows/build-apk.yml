@@ -27,8 +27,19 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_DIR" ]; then
+            echo "Android SDK not found at $SDK_DIR"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
@@ -46,10 +57,12 @@ jobs:
 
       - name: Install Capacitor & create Android project
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           mkdir -p assets
-          cp public/icon-512.png assets/icon.png
+          node -e "import('sharp').then(({default:s})=>s('public/icon-512.png').resize(1024,1024).toFile('assets/icon.png')).catch(()=>process.exit(0))"
+          if [ ! -f assets/icon.png ]; then cp public/icon-512.png assets/icon.png; fi
           npx --yes @capacitor/assets generate --android --iconBackgroundColor '#191a1b' || true
           npx cap sync android
 
@@ -57,7 +70,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK output
         run: |
