@@ -1,4 +1,4 @@
-export type LayerKind = 'image' | 'text' | 'controls' | 'progress' | 'navigation' | 'status' | 'rectangle' | 'circle' | 'polygon' | 'line';
+export type LayerKind = 'image' | 'text' | 'controls' | 'progress' | 'navigation' | 'status' | 'rectangle' | 'circle' | 'polygon' | 'line' | 'icon';
 export type Easing = 'smooth' | 'linear' | 'spring' | 'bounce' | 'anticipate' | 'custom';
 export type CanvasFormat = 'phone' | 'square' | 'story' | 'tablet';
 export type Trigger = 'tap' | 'longpress' | 'swipe' | 'auto' | 'shake';
@@ -43,10 +43,10 @@ export const DEFAULT_FRAME: Frame = {
 };
 export const DEFAULT_MOTION: Motion = { duration: 600, delay: 0, easing: 'smooth', bezier: [.25, .1, .25, 1], stiffness: 180, damping: 0.7, curved: false, bend: -90 };
 export function makeId(prefix = 'layer') { return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`; }
-export function createLayer(kind: LayerKind, states: Project['states'], content = ''): Layer {
-  const names: Record<LayerKind, string> = { image: 'Image importée', text: 'Votre texte', controls: 'Contrôles', progress: 'Progression', navigation: 'Navigation', status: 'Barre système', rectangle: 'Rectangle', circle: 'Cercle', polygon: 'Polygone', line: 'Ligne' };
-  const frame = { ...DEFAULT_FRAME, ...(kind === 'text' ? { height: 50, width: 260, fill: '#29272d', fontSize: 30 } : {}), ...(kind === 'line' ? { height: 3, radius: 0 } : {}) };
-  return { id: makeId(), name: names[kind], kind, content: content || (kind === 'text' ? 'Une nouvelle idée.' : ''), hidden: false, locked: false, frames: Object.fromEntries(states.map(s => [s.id, structuredClone(frame)])), motion: { ...DEFAULT_MOTION } };
+export function createLayer(kind: LayerKind, states: Project['states'], content = '', nameOverride = ''): Layer {
+  const names: Record<LayerKind, string> = { image: 'Image importée', text: 'Votre texte', controls: 'Contrôles', progress: 'Progression', navigation: 'Navigation', status: 'Barre système', rectangle: 'Rectangle', circle: 'Cercle', polygon: 'Polygone', line: 'Ligne', icon: 'Icône vectorielle' };
+  const frame = { ...DEFAULT_FRAME, ...(kind === 'text' ? { height: 50, width: 260, fill: '#29272d', fontSize: 30 } : {}), ...(kind === 'line' ? { height: 3, radius: 0 } : {}), ...(kind === 'icon' ? { width: 56, height: 56, fill: '#ddeeac', radius: 0 } : {}) };
+  return { id: makeId(), name: nameOverride || names[kind], kind, content: content || (kind === 'text' ? 'Une nouvelle idée.' : kind === 'icon' ? 'sparkles' : ''), hidden: false, locked: false, frames: Object.fromEntries(states.map(s => [s.id, structuredClone(frame)])), motion: { ...DEFAULT_MOTION } };
 }
 export function isProject(value: unknown): value is Project {
   try {
@@ -60,10 +60,10 @@ export function isProject(value: unknown): value is Project {
     if (!Array.isArray(p.layers) || p.layers.length > 100 || new Set(p.layers.map(l=>l.id)).size !== p.layers.length) return false;
     const s = p.settings;
     if (!s || !['none','loop','pingpong'].includes(s.loop) || !['tap','longpress','swipe','auto','shake'].includes(s.trigger) || !hex(s.background) || !number(s.onionOpacity,0,1) || typeof s.onionSkin !== 'boolean' || typeof s.snapping !== 'boolean') return false;
-    const kinds = ['image','text','controls','progress','navigation','status','rectangle','circle','polygon','line'];
+    const kinds = ['image','text','controls','progress','navigation','status','rectangle','circle','polygon','line','icon'];
     return p.layers.every(l => {
       if (!l || !text(l.id,100) || typeof l.name !== 'string' || l.name.length > 160 || typeof l.content !== 'string' || !kinds.includes(l.kind) || typeof l.hidden !== 'boolean' || typeof l.locked !== 'boolean') return false;
-      if (l.kind === 'image' ? !/^(data:image\/(png|jpeg|webp);base64,|\/images\/aura-artwork\.jpg$)/.test(l.content) || l.content.length > 20_000_000 : l.content.length > 10000) return false;
+      if (l.kind === 'image' ? !/^(data:image\/(png|jpeg|jpg|webp|svg\+xml)(;base64,|;utf8,|,)|(?:\/images\/aura-artwork\.jpg$))/.test(l.content) || l.content.length > 20_000_000 : l.content.length > 10000) return false;
       const m = l.motion;
       if (!m || !number(m.duration,50,10000) || !number(m.delay,0,10000) || !['smooth','linear','spring','bounce','anticipate','custom'].includes(m.easing) || !Array.isArray(m.bezier) || m.bezier.length !== 4 || !m.bezier.every(v=>number(v,0,1)) || !number(m.stiffness,1,2000) || !number(m.damping,.01,3) || !number(m.bend,-2000,2000) || typeof m.curved !== 'boolean') return false;
       return l.frames && p.states.every(state => {

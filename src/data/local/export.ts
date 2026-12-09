@@ -1,6 +1,7 @@
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { FORMATS, type Frame, type Project } from '@/domain/project';
 import { interpolateLayer, projectDuration } from '@/domain/motion';
+import { ICON_PATHS } from '@/domain/icon-paths';
 
 export function download(blob:Blob,name:string) { const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),15000); }
 export const fileName=(project:Project)=>project.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -24,7 +25,7 @@ export async function compressImage(file:File):Promise<string> {
   return canvas.toDataURL('image/webp',.88);
 }
 function loadImage(src:string):Promise<HTMLImageElement>{return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Impossible de décoder cette image.'));image.src=src;});}
-async function imageMap(project:Project){const map=new Map<string,HTMLImageElement>();await Promise.all(project.layers.filter(l=>l.kind==='image').map(async l=>map.set(l.id,await loadImage(l.content))));return map;}
+async function imageMap(project:Project){const map=new Map<string,HTMLImageElement>();await Promise.all(project.layers.filter(l=>l.kind==='image').map(async l=>{try{map.set(l.id,await loadImage(l.content));}catch{/* ignore individual image load failure */}}));return map;}
 const fonts:Record<string,string>={Inter:'Inter Variable',Manrope:'Manrope Variable','DM Sans':'DM Sans','Space Grotesk':'Space Grotesk',Lora:'Lora',System:'sans-serif'};
 function round(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number|number[]){ctx.beginPath();ctx.roundRect(x,y,Math.max(1,w),Math.max(1,h),Array.isArray(r)?r.map(n=>Math.max(0,n)):Math.max(0,r));}
 function line(ctx:CanvasRenderingContext2D,x:number,y:number,x2:number,y2:number,width=2){ctx.beginPath();ctx.lineWidth=width;ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();}
@@ -37,6 +38,18 @@ export function renderFrame(ctx:CanvasRenderingContext2D,project:Project,target:
       round(ctx,0,0,w,h,f.corners);ctx.save();ctx.clip();const image=images.get(layer.id);if(image){const ratio=Math.max(w/image.width,h/image.height);ctx.drawImage(image,(w-image.width*ratio)/2,(h-image.height*ratio)/2,image.width*ratio,image.height*ratio);}ctx.restore();
     }else if(layer.kind==='text'){
       ctx.textBaseline='top';ctx.textAlign=f.textAlign;layer.content.split('\n').forEach((text,i)=>{const sub=layer.id==='title'&&i===1;ctx.font=`${sub?400:f.fontWeight} ${sub?14:f.fontSize}px "${fonts[f.fontFamily]||'sans-serif'}"`;ctx.fillStyle=sub?'#85817e':f.fill;ctx.fillText(text,f.textAlign==='center'?w/2:f.textAlign==='right'?w:0,sub?48:i*f.fontSize*1.2,w);});
+    }else if(layer.kind==='icon'){
+      const pathStr=ICON_PATHS[layer.content]||ICON_PATHS['sparkles'];
+      const s=Math.min(w,h)/24;
+      ctx.save();
+      ctx.translate((w-24*s)/2,(h-24*s)/2);
+      ctx.scale(s,s);
+      ctx.strokeStyle=f.fill;
+      ctx.lineWidth=Math.max(1.5,f.strokeWidth||2);
+      ctx.lineCap='round';
+      ctx.lineJoin='round';
+      if(pathStr){const p2d=new Path2D(pathStr);ctx.stroke(p2d);}
+      ctx.restore();
     }else if(layer.kind==='rectangle'||layer.kind==='line'){round(ctx,0,0,w,h,f.corners);ctx.fill();}
     else if(layer.kind==='circle'){ctx.beginPath();ctx.ellipse(w/2,h/2,w/2,h/2,0,0,Math.PI*2);ctx.fill();}
     else if(layer.kind==='polygon'){ctx.beginPath();[[.5,0],[1,.38],[.82,1],[.18,1],[0,.38]].forEach(([x,y],i)=>{if(i)ctx.lineTo(x*w,y*h);else ctx.moveTo(x*w,y*h);});ctx.closePath();ctx.fill();}
@@ -76,6 +89,7 @@ export function generateCompose(project:Project):string {
     const property=(key:keyof Frame,name:string)=>`        val ${name} by transition.animateFloat(transitionSpec = { ${spec} }, label = ${kotlinString(l.id+'-'+name)}) { s -> listOf(${frames.map(f=>float(f[key] as number)).join(', ')})[s] }`;
     let content='';
     if(l.kind==='image')content=`bitmaps[${kotlinString(l.id)}]?.let { Image(it, contentDescription = ${kotlinString(l.name)}, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }`;
+    else if(l.kind==='icon')content=`Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(painterResource(id = R.drawable.ic_${l.content.replace(/[^a-zA-Z0-9_]/g,'_')}), contentDescription = ${kotlinString(l.name)}, tint = color, modifier = Modifier.size(w.dp)) }`;
     else if(l.kind==='text')content=`Text(${kotlinString(l.content)}, color = color, fontSize = fontSize.sp, fontWeight = FontWeight(${frames.at(-1)!.fontWeight}), modifier = Modifier.fillMaxSize())`;
     else if(l.kind==='progress')content=`Column(Modifier.fillMaxSize()) { Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFFDCD9D2))) { Box(Modifier.fillMaxWidth(0.315f).height(3.dp).background(Color(0xFF777266))) }; Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("2:34", fontSize = 11.sp); Text("8:09", fontSize = 11.sp) } }`;
     else if(l.kind==='controls')content=`Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("⤨"); Text("◀"); Box(Modifier.size(70.dp).background(Color(0xFF29272B), CircleShape), contentAlignment = Alignment.Center) { Text("Ⅱ", color = Color.White, fontSize = 28.sp) }; Text("▶"); Text("↻") }`;

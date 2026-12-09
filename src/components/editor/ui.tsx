@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react';
-import { X, ImageIcon, Type, SlidersHorizontal, Minus, Navigation, Smartphone, Square, Circle, Triangle } from 'lucide-react';
+import { X, ImageIcon, Type, SlidersHorizontal, Minus, Navigation, Smartphone, Square, Circle, Triangle, Sparkles } from 'lucide-react';
 import type { LayerKind } from '@/domain/project';
 export function IconButton({ label, children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
   return <button type="button" className={`icon-button ${className}`} aria-label={label} title={label} {...props}>{children}</button>;
 }
 export function LayerIcon({ kind, size = 15 }: { kind: LayerKind; size?: number }) {
-  const Icon = { image: ImageIcon, text: Type, controls: SlidersHorizontal, progress: Minus, navigation: Navigation, status: Smartphone, rectangle: Square, circle: Circle, polygon: Triangle, line: Minus }[kind];
+  const Icon = { image: ImageIcon, text: Type, controls: SlidersHorizontal, progress: Minus, navigation: Navigation, status: Smartphone, rectangle: Square, circle: Circle, polygon: Triangle, line: Minus, icon: Sparkles }[kind] ?? Sparkles;
   return <Icon size={size} strokeWidth={1.6} />;
 }
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean)=>void; label: string }) {

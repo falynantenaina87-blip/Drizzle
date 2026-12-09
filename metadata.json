@@ -1,0 +1,7 @@
+{
+  "name": "Frame — Animation & Prototyping Studio",
+  "description": "Un atelier de prototypage animé, local et sans compte. Composez vos états, sculptez vos transitions et donnez vie à vos idées.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
