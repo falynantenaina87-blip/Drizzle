@@ -21,12 +21,19 @@ const memoryStore = globalForDb.__inMemoryProjectArchives;
 let realDb: any = null;
 let pool: Pool | null = null;
 
-if (databaseUrl) {
+const isLocalhostWithoutPostgres =
+  Boolean(databaseUrl &&
+  (databaseUrl.includes("localhost:5432") ||
+    databaseUrl.includes("127.0.0.1:5432") ||
+    databaseUrl.trim() === ""));
+
+if (databaseUrl && !isLocalhostWithoutPostgres) {
   try {
     pool =
       globalForDb.__arenaNextJsPostgresqlPool ??
       new Pool({
         connectionString: databaseUrl,
+        connectionTimeoutMillis: 1500,
       });
 
     if (process.env.NODE_ENV !== "production") {
@@ -41,7 +48,7 @@ if (databaseUrl) {
     );
   }
 } else {
-  console.warn("[AI Studio] DATABASE_URL not set — using in-memory mock");
+  console.warn("[AI Studio] Database not connected — using in-memory mock");
 }
 
 function createMockDb() {

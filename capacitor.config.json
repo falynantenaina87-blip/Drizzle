@@ -1,0 +1,12 @@
+{
+  "appId": "app.frame.studio",
+  "appName": "Frame",
+  "webDir": "out",
+  "android": {
+    "backgroundColor": "#191a1b",
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
